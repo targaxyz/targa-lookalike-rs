@@ -69,6 +69,73 @@ pub(crate) fn decode(label: &[u8]) -> Option<Vec<u32>> {
     Some(place(basic, &inserts))
 }
 
+/// Encodes a label as the body of an `xn--` label (RFC 3492). `None` when
+/// the label is too long to encode without overflow, which no label of a
+/// real host name is.
+///
+/// Time is O(n * d) for a label of n characters, d of them distinct
+/// non-ASCII ones; callers pass labels of at most 255 characters.
+pub(crate) fn encode(label: &str) -> Option<String> {
+    let input: Vec<u32> = label.chars().map(u32::from).collect();
+    let mut out: String = label.chars().filter(char::is_ascii).collect();
+    let basic = out.len() as u32;
+    let mut handled = basic;
+    if basic > 0 {
+        out.push('-');
+    }
+    let mut code: u32 = 0x80;
+    let mut delta: u32 = 0;
+    let mut bias: u32 = 72;
+    while (handled as usize) < input.len() {
+        let next = input.iter().copied().filter(|&c| c >= code).min()?;
+        delta = delta.checked_add((next - code).checked_mul(handled + 1)?)?;
+        code = next;
+        for &c in &input {
+            if c < code {
+                delta = delta.checked_add(1)?;
+            }
+            if c == code {
+                let mut q = delta;
+                let mut k = 36;
+                loop {
+                    let t = if k <= bias { 1 } else { (k - bias).min(26) };
+                    if q < t {
+                        break;
+                    }
+                    out.push(digit(t + (q - t) % (36 - t)));
+                    q = (q - t) / (36 - t);
+                    k += 36;
+                }
+                out.push(digit(q));
+                // Bias adaptation.
+                let mut d = if handled == basic {
+                    delta / 700
+                } else {
+                    delta / 2
+                };
+                d += d / (handled + 1);
+                let mut divisions = 0;
+                while d > 455 {
+                    d /= 35;
+                    divisions += 36;
+                }
+                bias = divisions + 36 * d / (d + 38);
+                delta = 0;
+                handled += 1;
+            }
+        }
+        delta = delta.checked_add(1)?;
+        code = code.checked_add(1)?;
+    }
+    Some(out)
+}
+
+fn digit(d: u32) -> char {
+    // 0..=25 are "a".."z", 26..=35 are "0".."9"; `d` is always below 36.
+    let d = d as u8;
+    char::from(if d < 26 { b'a' + d } else { b'0' + (d - 26) })
+}
+
 /// Applies the insertions without moving the tail of a vector each time.
 ///
 /// Walking the insertions backwards, each one lands in the n-th slot that
@@ -114,7 +181,29 @@ fn place(basic: &[u8], inserts: &[(usize, u32)]) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::decode;
+    use super::{decode, encode};
+
+    #[test]
+    fn encodes_known_labels() {
+        assert_eq!(encode("münchen").as_deref(), Some("mnchen-3ya"));
+        assert_eq!(encode("pаypal").as_deref(), Some("pypal-4ve"));
+        assert_eq!(encode("аррӏе").as_deref(), Some("80ak6aa92e"));
+        assert_eq!(
+            encode("ليهمابتكلموشعربي؟").as_deref(),
+            Some("egbpdaj6bu4bxfgehfvwxn")
+        );
+        assert_eq!(encode("食狮").as_deref(), Some("85x722f"));
+        assert_eq!(encode("abc").as_deref(), Some("abc-"));
+        // Round trip through the decoder.
+        for label in ["bücher", "한국", "a\u{10ffff}b", "ñandú-ñ", "\u{80}"] {
+            let back: String = decode(encode(label).unwrap().as_bytes())
+                .unwrap()
+                .into_iter()
+                .filter_map(char::from_u32)
+                .collect();
+            assert_eq!(back, label);
+        }
+    }
 
     fn text(label: &str) -> Option<String> {
         decode(label.as_bytes()).map(|v| v.into_iter().filter_map(char::from_u32).collect())

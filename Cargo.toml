@@ -1,6 +1,6 @@
 [package]
 name = "targa-lookalike"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.71"
 description = "Detect fake staff, copycat usernames and look-alike domains: Unicode confusables, homoglyphs and mixed scripts (UTS #39)."
@@ -20,13 +20,20 @@ include = [
     "/scripts",
     "/tests/*.rs",
     "/tests/vectors.json",
+    "/tests/innocent.json",
+    "/tests/lookalikes.json",
     "/README.md",
     "/CHANGELOG.md",
     "/LICENSE",
     "/LICENSE-UNICODE",
 ]
 
+[features]
+# Serialize and Deserialize for the re-exported `Finding` types.
+serde = ["targa-finding/serde"]
+
 [dependencies]
+targa-finding = { git = "https://github.com/targaxyz/targa-rs", version = "0.1" }
 
 [dev-dependencies]
 serde_json = "1"

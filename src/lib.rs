@@ -1,22 +1,57 @@
-//! Detect look-alike names and domains with public Unicode data.
+//! Detect fake staff accounts, copycat user names and look-alike domains.
 //!
-//! A fake staff account called "Pаvel" (with a Cyrillic "а") or a link to
-//! "telegrarn.org" reads the same as the real thing to a person. This crate
-//! tells you when two strings can pass for each other. It is built on
-//! [Unicode Technical Standard #39](https://www.unicode.org/reports/tr39/)
-//! (Unicode Security Mechanisms): confusable skeletons, script detection,
-//! mixed-script and whole-script confusable checks, plus a host name
-//! comparison and an impersonation check for user names and display names.
+//! A platform (a chat app, a dating app, a job board, a marketplace) lists
+//! the names it wants to protect: its staff and admins, its brand, the
+//! employers that post on it, its own domains. For any display name, user
+//! name or domain, [`Protected`] says which entry it copies, how closely,
+//! and why, in plain words:
+//!
+//! ```
+//! use targa_lookalike::{Confidence, Protected};
+//!
+//! let protected = Protected::new(["Pavel Durov", "binance", "acme.com"]);
+//!
+//! // A display name with a Cyrillic "а".
+//! let finding = protected.check_name("Pаvel Durov").unwrap();
+//! assert_eq!(finding.value, "Pavel Durov");
+//! assert_eq!(finding.confidence, Confidence::High);
+//! assert_eq!(
+//!     finding.reasons[0].detail,
+//!     "Look-alike characters: Cyrillic а (U+0430) in place of Latin a."
+//! );
+//!
+//! // A user name: a digit for a letter, and a word added.
+//! let finding = protected.check_username("b1nance_support").unwrap();
+//! assert!(finding.has_reason("digit_substitution") && finding.has_reason("added_word"));
+//!
+//! // A domain: the brand plus a word, on a different registrable domain.
+//! let finding = protected.check_domain("https://acme-careers.com/apply").unwrap();
+//! assert_eq!(finding.reasons[0].code, "combined_domain");
+//!
+//! // Somebody else, and the real thing.
+//! assert!(protected.check_name("Pavel Petrov").is_none());
+//! assert!(protected.check_domain("careers.acme.com").is_none());
+//! ```
+//!
+//! Each result is a [`Finding`], the type shared by the Targa tools: kind
+//! [`Kind::Lookalike`], a label (`name`, `username` or `domain`), the
+//! protected entry as the value, a [`Confidence`] and a list of reasons with
+//! stable codes ([`REASON_CODES`]). [`Detail`] adds a closeness score for
+//! ranking. The `serde` feature makes findings serializable.
+//!
+//! Underneath are the building blocks, usable on their own: the mechanisms
+//! of [Unicode Technical Standard #39](https://www.unicode.org/reports/tr39/)
+//! (confusable skeletons, script detection, mixed-script and whole-script
+//! checks), a host name comparison, and the older one-call check
+//! [`impersonates`]:
 //!
 //! ```
 //! use targa_lookalike::{impersonates, is_lookalike_domain, MatchKind, Options};
 //!
-//! // Is this new account copying your staff or your brand?
 //! let protected = ["binance", "Pavel Durov"];
 //! let hit = impersonates("b1nance_support", &protected, &Options::new()).unwrap();
 //! assert_eq!(hit.protected, "binance");
 //! assert_eq!(hit.kind, MatchKind::Affix);
-//! assert!(impersonates("alice", &protected, &Options::new()).is_none());
 //!
 //! // A look-alike domain: "rn" reads as "m".
 //! assert!(is_lookalike_domain("telegrarn.org", "telegram.org"));
@@ -26,9 +61,14 @@
 //! real: you supply the names to protect and decide what to do with a match.
 //!
 //! Every function runs in bounded time on any input and never panics; see
-//! each function for its cost. The crate has no dependencies and no `unsafe`
-//! code. It gives the same answers as the Python package `targa-lookalike`
-//! and the npm package of the same name.
+//! each item for its cost. The Unicode tables and the Public Suffix List are
+//! compiled in; nothing is read or downloaded at run time. The only
+//! dependency is `targa-finding`, the result type, and there is no `unsafe`
+//! code. [`skeleton`], [`is_confusable`], [`scripts`], [`mixed_script`],
+//! [`whole_script_confusables`], [`is_lookalike_domain`],
+//! [`skeleton_distance`] and [`impersonates`] give the same answers as the
+//! Python package `targa-lookalike` 0.2.1 and the npm package of the same
+//! name.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -38,12 +78,21 @@ use std::fmt;
 
 mod distance;
 mod domain;
+mod host;
 mod impersonate;
+mod protected;
 mod punycode;
 mod tables;
 mod text;
 
 use tables::ScriptSet;
+
+pub use protected::{
+    registrable_domain, Detail, Protected, PUBLIC_SUFFIX_LIST_VERSION, REASON_CODES,
+};
+/// The result type shared by the Targa tools, re-exported: the crate itself
+/// and the types the checks of [`Protected`] return.
+pub use targa_finding::{self, Confidence, Finding, Kind, Reason, Span};
 
 /// Unicode version of the bundled data files.
 ///

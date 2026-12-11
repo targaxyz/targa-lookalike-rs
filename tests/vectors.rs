@@ -22,7 +22,10 @@ fn list(v: &Value) -> Vec<&str> {
 fn same_unicode_data_as_the_python_package() {
     let v = vectors();
     assert_eq!(tl::UNICODE_VERSION, text(&v["unicode"]));
-    assert_eq!(env!("CARGO_PKG_VERSION"), text(&v["python_package"]));
+    // The version of the Python package these answers were recorded from.
+    // The crate has moved on (it adds the protected-list checks); the
+    // functions replayed here still answer as that version does.
+    assert_eq!("0.2.1", text(&v["python_package"]));
     let mut affixes = tl::DEFAULT_AFFIXES.to_vec();
     affixes.sort_unstable();
     assert_eq!(affixes, list(&v["default_affixes"]));

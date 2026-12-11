@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use targa_lookalike::{self as tl, MatchKind, Options};
+use targa_lookalike::{self as tl, MatchKind, Options, Protected};
 
 /// Generous for a debug build on a slow machine; a quadratic or cubic
 /// blow-up on these inputs would take minutes or longer.
@@ -182,4 +182,242 @@ fn distance_is_quadratic_at_worst() {
         assert_eq!(tl::skeleton_distance(&a, &b), 2);
         assert_eq!(tl::skeleton_distance(&a, ""), 3_000);
     });
+}
+
+/// Every check of a protected list, with what must hold for any input.
+fn check_all(list: &Protected, candidate: &str) {
+    let details = [
+        list.name_detail(candidate),
+        list.username_detail(candidate),
+        list.domain_detail(candidate),
+    ];
+    for detail in details.into_iter().flatten() {
+        assert!((0.0..=1.0).contains(&detail.score));
+        assert!(!detail.reasons.is_empty());
+        assert!(tl::REASON_CODES.contains(&detail.main_reason()));
+    }
+    let _ = tl::registrable_domain(candidate);
+}
+
+#[test]
+fn protected_lists_take_odd_inputs() {
+    let odd = [
+        "",
+        " ",
+        "@",
+        "@@@@",
+        ".",
+        "...",
+        "a.",
+        ".a",
+        "xn--",
+        "xn--.com",
+        "xn--a.xn--b.xn--c",
+        "XN--\u{e9}.com",
+        "xn--99999999999999999999999999999999999999999999999999.com",
+        "xn--099ba.com", // decodes to lone surrogates
+        "\0",
+        "\0.com",
+        "\u{10ffff}",
+        "\u{200b}\u{200b}",
+        "\u{200d}",
+        "\u{301}\u{301}\u{301}",
+        "a\u{301}\u{301}\u{301}\u{fe0f}",
+        "\u{fdfa}",
+        "\u{fdfa}.\u{fdfa}",
+        "ǅ\u{130}ß\u{1e9e}ﬃ",
+        "\u{3002}\u{ff0e}\u{ff61}",
+        "0123456789",
+        "1",
+        "l",
+        "I",
+        "rn",
+        "cl",
+        "vv",
+        "rnrnrnrn",
+        "-",
+        "--",
+        "a-",
+        "-a-",
+        "a--b.com",
+        "://",
+        "http://",
+        "http://@",
+        "http://@/",
+        "http://a@b@c.com:99999999999999999999/",
+        "http://[",
+        "[::1]",
+        "1.2.3.4",
+        "a.b.c.d.e.f.g.h.i.j.k.l.m.n.o.p.com",
+        "com",
+        "co.uk",
+        "*.ck",
+        "!www.ck",
+        "www.ck",
+        "github.io",
+        "a b.com",
+        "a\tb",
+        "\u{202e}moc.elpmaxe",
+        "👨\u{200d}👩\u{200d}👧",
+        "李⼩龙",
+        "अमित",
+        "علی\u{200c}رضا",
+    ];
+    let lists = [
+        Protected::new(odd),
+        Protected::new(odd)
+            .identical(true)
+            .max_typo_distance(2)
+            .affixes(odd)
+            .allow(odd),
+        Protected::new([
+            "binance",
+            "Pavel Durov",
+            "acme.com",
+            "amazon.co.uk",
+            "例子.中国",
+        ])
+        .identical(true)
+        .max_typo_distance(2),
+        Protected::new(Vec::<&str>::new()),
+        Protected::new(["a"])
+            .affixes(Vec::<&str>::new())
+            .max_typo_distance(0),
+    ];
+    for list in &lists {
+        for a in odd {
+            check_all(list, a);
+            for b in odd {
+                check_all(list, &format!("{a}{b}"));
+                check_all(list, &format!("{a}binance{b}"));
+                check_all(list, &format!("{a}.acme.com.{b}"));
+            }
+        }
+    }
+}
+
+#[test]
+fn protected_lists_handle_every_character() {
+    let list = Protected::new(["binance", "a", "acme.com"]).max_typo_distance(2);
+    let mut name = String::new();
+    for ch in '\0'..=char::MAX {
+        name.clear();
+        name.push_str("bin");
+        name.push(ch);
+        name.push_str("ance");
+        // One character changes a name in a small number of ways.
+        if let Some(detail) = list.name_detail(&name) {
+            assert!(detail.reasons.len() <= 4, "U+{:04X}", ch as u32);
+        }
+        if ch as u32 % 16 == 0 {
+            let _ = list.username_detail(&ch.to_string());
+            name.push_str(".com");
+            let _ = list.domain_detail(&name);
+        }
+    }
+}
+
+#[test]
+fn protected_checks_are_bounded_on_long_and_hostile_input() {
+    let n = 200_000;
+    let hostile = [
+        "a".repeat(n),
+        "1".repeat(n),       // every position starts and ends a run of digits
+        "the".repeat(n / 3), // every third position ends an affix
+        "supportofficialteam".repeat(n / 19),
+        "\u{fdfa}".repeat(n / 3), // 18 key characters each
+        "\u{301}".repeat(n),
+        "\u{200b}".repeat(n),
+        "m\u{200b}".repeat(n / 2),
+        "rn".repeat(n / 2),
+        "b1nance".repeat(n / 7),
+        "binance_".repeat(n / 8),
+        ".".repeat(n),
+        "a.".repeat(n / 2),
+        "-a".repeat(n / 2),
+        format!("http://{}", "a@".repeat(n / 2)),
+        format!("http://{}/", "acme.com.".repeat(20)),
+        format!("https://acme.com/{}", "a".repeat(n)),
+        format!("xn--{}.com", "a".repeat(n)),
+        format!("xn--{}-{}.com", "a".repeat(100), "9".repeat(100)),
+        format!("{}.acme.com.evil.io", "a.".repeat(120)),
+        format!("{}binance{}", "1".repeat(60), "1".repeat(60)),
+        format!("{}binanse{}", "the".repeat(20), "bot".repeat(20)),
+    ];
+    // Affixes built to make every position both the end of one run of
+    // affixes and the start of another.
+    let lists = [
+        Protected::new(["binance", "Pavel Durov", "acme.com", "a", "aa", "aaaaaaaa"])
+            .max_typo_distance(2),
+        Protected::new(["binance", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"])
+            .affixes(["a", "aa", "aaa", "1", "the", "t", "h", "e"])
+            .max_typo_distance(2)
+            .identical(true),
+        Protected::new(hostile.iter().map(String::as_str)),
+    ];
+    timed("hostile candidates", || {
+        for list in &lists {
+            for s in &hostile {
+                for _ in 0..20 {
+                    check_all(list, s);
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn checking_does_not_slow_down_with_the_length_of_the_list() {
+    // 60,000 distinct names, six to sixteen letters, and their domains.
+    let mut state = 7u32;
+    let mut next = |n: u32| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 16) % n
+    };
+    let mut names: Vec<String> = Vec::new();
+    for i in 0..60_000 {
+        let mut name: String = (0..6 + next(10))
+            .map(|_| char::from(b'a' + next(26) as u8))
+            .collect();
+        name.push_str(&i.to_string());
+        if i % 3 == 0 {
+            name.push_str(".com");
+        }
+        names.push(name);
+    }
+    names.push("binance".into());
+    names.push("acme.com".into());
+    let candidates = [
+        "b1nance_support",
+        "bіnance",
+        "binanse",
+        "official.binance.team",
+        "someone_else_entirely",
+        "acme-careers.com",
+        "acme.com.evil.io",
+        "unrelated-domain.example",
+    ];
+    let mut list = None;
+    timed("building a list of 60,000", || {
+        list = Some(Protected::new(&names).max_typo_distance(2));
+    });
+    let list = list.unwrap();
+    assert_eq!(list.len(), names.len());
+    timed("8,000 checks against 60,000 entries", || {
+        for _ in 0..1_000 {
+            for c in candidates {
+                check_all(&list, c);
+            }
+        }
+    });
+    assert_eq!(
+        list.check_username("b1nance_support").unwrap().value,
+        "binance"
+    );
+    assert_eq!(list.check_username("binanse").unwrap().value, "binance");
+    assert_eq!(
+        list.check_domain("acme-careers.com").unwrap().value,
+        "acme.com"
+    );
+    assert_eq!(list.check_username(&names[10]), None);
 }

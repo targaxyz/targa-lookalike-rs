@@ -41,6 +41,11 @@ pub(crate) fn is_alnum(ch: char) -> bool {
     in_spans(ALNUM, ch as u32)
 }
 
+/// A combining mark: General_Category Mn, Mc or Me.
+pub(crate) fn is_mark(ch: char) -> bool {
+    in_spans(MARKS, ch as u32)
+}
+
 /// Id of the character's script, or `None` for Common, Inherited and unassigned.
 pub(crate) fn script_id(ch: char) -> Option<usize> {
     let cp = ch as u32;
@@ -113,4 +118,28 @@ pub(crate) fn combining_class(ch: char) -> u8 {
         Ok(i) => COMBINING_CLASS[i].2,
         Err(_) => 0,
     }
+}
+
+/// Flags of a Public Suffix List name (see `build.rs`), or 0 when it is not
+/// in the list. `name` is lower-case and in Normalization Form D.
+pub(crate) fn suffix_flags(name: &str) -> u8 {
+    let at = |i: usize| -> &'static str {
+        let start = if i == 0 { 0 } else { PSL_ENDS[i - 1] as usize };
+        PSL_POOL.get(start..PSL_ENDS[i] as usize).unwrap_or("")
+    };
+    let (mut lo, mut hi) = (0, PSL_ENDS.len());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        match at(mid).cmp(name) {
+            Ordering::Less => lo = mid + 1,
+            Ordering::Greater => hi = mid,
+            Ordering::Equal => return PSL_FLAGS.get(mid).copied().unwrap_or(0),
+        }
+    }
+    0
+}
+
+/// Name of a script id from [`script_id`].
+pub(crate) fn script_name(id: usize) -> &'static str {
+    SCRIPT_NAMES.get(id).copied().unwrap_or("")
 }

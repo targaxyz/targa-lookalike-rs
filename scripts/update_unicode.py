@@ -16,6 +16,7 @@ and derives small files so the large sources need not be vendored:
   - case_folding.txt       from CaseFolding.txt (full case folding, statuses C and F)
   - decomposition.txt      from UnicodeData.txt (combining class, canonical decomposition)
   - alnum.txt              from UnicodeData.txt (letters and numbers)
+  - marks.txt              from UnicodeData.txt (combining marks)
 
 build.rs turns the files in data/ into compact tables at compile time.
 Afterwards, update the Unicode version in README.md and run `cargo test`.
@@ -151,6 +152,24 @@ def alnum(rows: list[tuple[int, int, list[str]]], source: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def marks(rows: list[tuple[int, int, list[str]]], source: str) -> str:
+    """Combining marks: General_Category Mn, Mc or Me."""
+    spans: list[list[int]] = []
+    for lo, hi, f in rows:
+        if f[2][0] == "M":
+            if spans and spans[-1][1] + 1 == lo:
+                spans[-1][1] = hi
+            else:
+                spans.append([lo, hi])
+    out = [
+        f"# UnicodeData-{source}.txt",
+        "# Derived: ranges of combining marks (General_Category Mn, Mc, Me)",
+        "",
+    ]
+    out += [f"{lo:04X}" if lo == hi else f"{lo:04X}..{hi:04X}" for lo, hi in spans]
+    return "\n".join(out) + "\n"
+
+
 def main() -> None:
     version = sys.argv[1] if len(sys.argv) > 1 else "latest"
     src = {name: fetch(url) for name, url in urls(version).items()}
@@ -168,6 +187,7 @@ def main() -> None:
     rows = unicode_data(src["UnicodeData.txt"])
     (DATA / "decomposition.txt").write_text(decomposition(rows, found), encoding="utf-8")
     (DATA / "alnum.txt").write_text(alnum(rows, found), encoding="utf-8")
+    (DATA / "marks.txt").write_text(marks(rows, found), encoding="utf-8")
     for path in sorted(DATA.glob("*.txt")) + sorted(TEST_DATA.glob("*.txt")):
         print(f"  {path.relative_to(ROOT)}: {header(path.read_text(encoding='utf-8')).splitlines()[0:2]}")
 

@@ -1,7 +1,9 @@
-//! Turns the Unicode data files in `data/` into compact lookup tables.
+//! Turns the Unicode data files and the Public Suffix List in `data/` into
+//! compact lookup tables.
 //!
 //! The output is `$OUT_DIR/tables.rs`, included by `src/tables.rs`. Refresh
-//! the files for a new Unicode version with `scripts/update_unicode.py`.
+//! the files for a new Unicode version with `scripts/update_unicode.py` and
+//! the suffix list with `scripts/update_psl.py`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -113,6 +115,99 @@ fn emit_map(out: &mut String, name: &str, map: &BTreeMap<u32, String>) {
         out,
         "pub(crate) static {name}_POOL: &str = \"{}\";",
         pool.escape_unicode()
+    )
+    .unwrap();
+}
+
+/// Normalization Form D of a suffix rule, so rules compare equal to host
+/// names normalized the same way at run time.
+fn nfd(s: &str, full: &BTreeMap<u32, String>, ccc: &[u8]) -> String {
+    let mut chars: Vec<char> = Vec::new();
+    for ch in s.chars() {
+        let cp = ch as u32;
+        if (0xAC00..0xAC00 + 11172).contains(&cp) {
+            let index = cp - 0xAC00;
+            chars.push(char::from_u32(0x1100 + index / 588).unwrap());
+            chars.push(char::from_u32(0x1161 + (index % 588) / 28).unwrap());
+            if index % 28 != 0 {
+                chars.push(char::from_u32(0x11A7 + index % 28).unwrap());
+            }
+        } else if let Some(parts) = full.get(&cp) {
+            chars.extend(parts.chars());
+        } else {
+            chars.push(ch);
+        }
+    }
+    // Canonical ordering: a stable sort of each run of non-starters.
+    let mut start = 0;
+    while start < chars.len() {
+        if ccc[chars[start] as usize] == 0 {
+            start += 1;
+            continue;
+        }
+        let mut end = start;
+        while end < chars.len() && ccc[chars[end] as usize] != 0 {
+            end += 1;
+        }
+        chars[start..end].sort_by_key(|&ch| ccc[ch as usize]);
+        start = end;
+    }
+    chars.into_iter().collect()
+}
+
+/// The Public Suffix List as one sorted table of names with a flag byte each:
+/// 1 = the name is a suffix, 2 = every name one label below it is a suffix
+/// (a `*.` rule), 4 = the name is an exception to a `*.` rule (a `!` rule),
+/// 8 = the rule comes from the private section of the list.
+fn emit_suffixes(out: &mut String, text: &str, full: &BTreeMap<u32, String>, ccc: &[u8]) {
+    let version = text
+        .lines()
+        .find_map(|l| l.strip_prefix("// VERSION:"))
+        .map(str::trim)
+        .unwrap_or("unknown");
+    let mut rules: BTreeMap<String, u8> = BTreeMap::new();
+    let mut private = false;
+    let mut deepest = 1;
+    for line in text.lines() {
+        if line.contains("===BEGIN PRIVATE DOMAINS===") {
+            private = true;
+        }
+        // A rule ends at the first white space; "//" starts a comment line.
+        let rule = line.split_whitespace().next().unwrap_or("");
+        if rule.is_empty() || rule.starts_with("//") {
+            continue;
+        }
+        let (name, flag) = if let Some(name) = rule.strip_prefix('!') {
+            (name, 4)
+        } else if let Some(name) = rule.strip_prefix("*.") {
+            (name, 2)
+        } else {
+            (rule, 1)
+        };
+        assert!(
+            !name.contains('*') && !name.is_empty(),
+            "unsupported suffix rule {rule:?}"
+        );
+        let name = nfd(&name.to_lowercase(), full, ccc);
+        let labels = name.split('.').count() + usize::from(flag == 2);
+        deepest = deepest.max(labels);
+        *rules.entry(name).or_insert(0) |= flag | if private { 8 } else { 0 };
+    }
+    assert!(rules.len() > 5000, "the suffix list looks truncated");
+    let mut pool = String::new();
+    let mut ends = Vec::new();
+    for name in rules.keys() {
+        pool.push_str(name);
+        ends.push(pool.len());
+    }
+    writeln!(out, "pub(crate) const PSL_VERSION: &str = {version:?};").unwrap();
+    writeln!(out, "pub(crate) const PSL_MAX_LABELS: usize = {deepest};").unwrap();
+    writeln!(out, "pub(crate) static PSL_ENDS: &[u32] = &{ends:?};").unwrap();
+    writeln!(out, "pub(crate) static PSL_POOL: &str = {pool:?};").unwrap();
+    writeln!(
+        out,
+        "pub(crate) static PSL_FLAGS: &[u8] = &{:?};",
+        rules.values().collect::<Vec<_>>()
     )
     .unwrap();
 }
@@ -239,6 +334,7 @@ fn main() {
     for (file, name) in [
         ("default_ignorable.txt", "IGNORABLE"),
         ("alnum.txt", "ALNUM"),
+        ("marks.txt", "MARKS"),
     ] {
         let mut flags = vec![false; MAX];
         for r in rows(&read(file)) {
@@ -334,6 +430,9 @@ fn main() {
         runs(&ccc, 0)
     )
     .unwrap();
+
+    // --- Public Suffix List ------------------------------------------------------
+    emit_suffixes(&mut out, &read("public_suffix_list.dat"), &full, &ccc);
 
     // --- script sets -------------------------------------------------------------
     let bits: Vec<Vec<u64>> = sets
