@@ -261,7 +261,10 @@ mod tests {
             ("https://www.example.com/path?q=1#top", "example.com"),
             ("HTTP://Example.COM:8080/", "example.com"),
             ("//cdn.example.com/x", "example.com"),
-            ("https://user:pass@example.com@evil.example/login", "evil.example"),
+            (
+                "https://user:pass@example.com@evil.example/login",
+                "evil.example",
+            ),
             ("example.com.", "example.com"),
             ("example\u{3002}com", "example.com"),
             ("  example.com/a/b  ", "example.com"),
