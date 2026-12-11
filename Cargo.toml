@@ -1,0 +1,39 @@
+[package]
+name = "targa-lookalike"
+version = "0.2.1"
+edition = "2021"
+rust-version = "1.91"
+description = "Detect fake staff, copycat usernames and look-alike domains: Unicode confusables, homoglyphs and mixed scripts (UTS #39)."
+license = "MIT"
+readme = "README.md"
+homepage = "https://targa.dev"
+documentation = "https://docs.rs/targa-lookalike"
+authors = ["Targa"]
+keywords = ["unicode", "confusables", "homoglyph", "impersonation", "phishing"]
+categories = ["text-processing", "internationalization", "authentication"]
+build = "build.rs"
+include = [
+    "/src",
+    "/data",
+    "/build.rs",
+    "/scripts",
+    "/tests/*.rs",
+    "/tests/vectors.json",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/LICENSE-UNICODE",
+]
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# The tests walk every Unicode character and replay thousands of recorded
+# answers; a little optimization keeps them quick.
+[profile.test]
+opt-level = 1
