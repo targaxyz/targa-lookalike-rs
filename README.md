@@ -63,8 +63,8 @@ List are built into the crate at compile time; nothing is read or downloaded
 at run time.
 
 One dependency: [`targa-finding`](https://github.com/targaxyz/targa-rs), the
-small result type shared by the Targa tools (it has no dependencies of its
-own). The optional `serde` feature makes findings serializable. `serde_json`
+small result type shared by the Targa tools (it has no required dependencies
+of its own). The optional `serde` feature makes findings serializable. `serde_json`
 is used by the tests only.
 
 ## What each check catches
