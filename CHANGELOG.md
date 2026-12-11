@@ -6,7 +6,7 @@ All notable changes to this crate are documented here. The format follows
 the version matched the Python package `targa-lookalike`, whose answers the
 UTS #39 functions and `impersonates` still reproduce.
 
-## [0.3.0] - unreleased
+## [0.3.0] - 2026-12-11
 
 Everything in 0.2.1 is unchanged and gives the same answers; this release
 only adds.
@@ -64,4 +64,4 @@ The first version, matching the Python package 0.2.1.
   package's own tests, the Unicode normalization test, and inputs built to be
   slow. A `cargo-fuzz` target in `fuzz/`.
 
-[0.3.0]: https://github.com/targaxyz/targa-lookalike-rs/commits/main
+[0.3.0]: https://github.com/targaxyz/targa-lookalike-rs/releases/tag/v0.3.0
