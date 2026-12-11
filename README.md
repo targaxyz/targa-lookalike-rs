@@ -225,6 +225,8 @@ The pairs were written by hand for this crate; they measure these rules, not
 traffic on a real platform. The copies found only at `Low` are the typos and
 the added digits and separators, by the rules above.
 
+The corpora are kept in [targa-testdata](https://github.com/targaxyz/targa-testdata), which holds the same files for every port of the tools; `tests/` carries a byte-for-byte copy.
+
 ## Limits
 
 - It compares strings. It is not a spam filter, a phishing detector or a
@@ -399,7 +401,8 @@ Then update the snapshot date above and in the documentation of
 `tests/vectors.json` holds about 9,000 answers recorded from the Python
 package for the building blocks; copy the new file from the JavaScript port
 (`test/vectors.json`) when the Python package changes. `tests/innocent.json`
-and `tests/lookalikes.json` are this crate's own; a row the checks get wrong
+and `tests/lookalikes.json` come from targa-testdata (change them there and
+copy them in with its `tools/sync.py`); a row the checks get wrong
 carries a `known` note, and the tests fail when such a row starts passing.
 
 Fuzzing: `cargo +nightly fuzz run api -- -max_len=4096` (needs `cargo-fuzz`).
