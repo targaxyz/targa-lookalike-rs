@@ -24,3 +24,5 @@ package it matches.
 - Tests that replay the answers recorded from the Python package, the Python
   package's own tests, the Unicode normalization test, and inputs built to be
   slow. A `cargo-fuzz` target in `fuzz/`.
+
+[Unreleased]: https://github.com/targaxyz/targa-lookalike-rs/commits/main

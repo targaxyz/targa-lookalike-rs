@@ -42,7 +42,7 @@ pub(crate) fn nfd(s: &str) -> String {
                 V_BASE + (index % N_COUNT) / T_COUNT,
                 T_BASE + index % T_COUNT,
             ];
-            let len = if index.is_multiple_of(T_COUNT) { 2 } else { 3 };
+            let len = if index % T_COUNT == 0 { 2 } else { 3 };
             for part in &parts[..len] {
                 // Always a valid jamo; the fallback is never taken.
                 put(char::from_u32(*part).unwrap_or(ch), &mut out);

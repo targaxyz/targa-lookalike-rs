@@ -168,7 +168,7 @@ fn main() {
         }
     }
     let id_of = |name: &str| names.iter().position(|n| *n == name).expect("known script");
-    let words = names.len().div_ceil(64);
+    let words = (names.len() + 63) / 64;
     writeln!(
         out,
         "pub(crate) static SCRIPT_NAMES: &[&str] = &{:?};",

@@ -49,5 +49,5 @@ fuzz_target!(|input: (u8, &str, &str, &str)| {
     // nothing is left of it after trimming.
     let just = [a];
     let own = tl::impersonates(a, &just, &Options::new().identical(true));
-    assert!(own.is_none_or(|hit| hit.kind == MatchKind::Identical));
+    assert!(own.map_or(true, |hit| hit.kind == MatchKind::Identical));
 });

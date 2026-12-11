@@ -1,5 +1,11 @@
 # targa-lookalike
 
+[![crates.io](https://img.shields.io/crates/v/targa-lookalike)](https://crates.io/crates/targa-lookalike)
+[![docs.rs](https://img.shields.io/docsrs/targa-lookalike)](https://docs.rs/targa-lookalike)
+[![CI](https://github.com/targaxyz/targa-lookalike-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/targaxyz/targa-lookalike-rs/actions/workflows/ci.yml)
+[![Rust 1.71+](https://img.shields.io/badge/rust-1.71%2B-blue)](Cargo.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Detect fake staff accounts, copycat usernames and look-alike domains in Rust, using public Unicode data.
 
 A fake account called "Pаvel" (with a Cyrillic "а"), a "b1nance_support"
@@ -20,7 +26,7 @@ cargo add targa-lookalike
 ```
 
 No dependencies at run time and no `unsafe` code. The Unicode tables are built
-into the crate at compile time. Rust 1.91 or later.
+into the crate at compile time. Rust 1.71 or later.
 
 The only dependency is for the tests: `serde_json` reads the file of recorded
 answers that keeps this crate in step with the Python package.
