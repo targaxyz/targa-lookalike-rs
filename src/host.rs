@@ -73,7 +73,7 @@ pub(crate) fn canonical(domain: &str) -> String {
 }
 
 /// The user information of a URL ("user:password" before an "@"), when it
-/// reads as a host name itself: "https://paypal.com@evil.io" shows the
+/// reads as a host name itself: "https://paypal.com@evil.example" shows the
 /// reader one domain and goes to another.
 pub(crate) fn userinfo_host(input: &str) -> Option<Host> {
     let text: String = strip(input).chars().take(MAX_INPUT_CHARS).collect();
@@ -261,11 +261,11 @@ mod tests {
             ("https://www.example.com/path?q=1#top", "example.com"),
             ("HTTP://Example.COM:8080/", "example.com"),
             ("//cdn.example.com/x", "example.com"),
-            ("https://user:pass@example.com@evil.io/login", "evil.io"),
+            ("https://user:pass@example.com@evil.example/login", "evil.example"),
             ("example.com.", "example.com"),
             ("example\u{3002}com", "example.com"),
             ("  example.com/a/b  ", "example.com"),
-            ("example.com\\@evil.io", "example.com"),
+            ("example.com\\@evil.example", "example.com"),
             ("mailto://x@example.org", "example.org"),
         ];
         for (input, want) in cases {

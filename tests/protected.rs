@@ -255,23 +255,23 @@ fn domains_are_judged_by_registrable_domain() {
     let list = Protected::new([
         "acme.co.uk",
         "https://www.example.org/about",
-        "hr@initech.com",
+        "hr@example.net",
     ]);
     assert_eq!(list.check_domain("acme.co.uk"), None);
     assert_eq!(list.check_domain("jobs.eu.acme.co.uk"), None);
     assert_eq!(list.check_domain("HTTPS://Example.ORG:443/x?y#z"), None);
-    assert_eq!(list.check_domain("mail.initech.com"), None);
+    assert_eq!(list.check_domain("mail.example.net"), None);
     assert_eq!(
-        summary(list.check_domain("acme.org.uk")),
+        summary(list.check_domain("acme.ltd.uk")),
         hit("acme.co.uk", "tld_swap", LOW)
     );
     assert_eq!(
-        summary(list.check_domain("acme.co.uk.example.net")),
+        summary(list.check_domain("acme.co.uk.example.com")),
         hit("acme.co.uk", "brand_in_subdomain", HIGH)
     );
     assert_eq!(
-        summary(list.check_domain("initech-careers.com")),
-        hit("hr@initech.com", "combined_domain", MEDIUM)
+        summary(list.check_domain("example-careers.com")),
+        hit("https://www.example.org/about", "combined_domain", MEDIUM)
     );
     // A wildcard rule and its exception: "*.ck" but "!www.ck".
     assert_eq!(
@@ -346,7 +346,7 @@ fn scores_rank_closer_copies_higher() {
     assert!(score("Pavel Durov Support") > score("Pave1 Durov Support"));
     assert!(score("Pavel Durrov") > score("Pavel Durrov Support"));
     let score = |domain| list.domain_detail(domain).unwrap().score;
-    assert!(score("acme.co") > score("acme-login.com"));
+    assert!(score("acme.cm") > score("acme-login.com"));
     assert!(score("acme-login.com") > score("acme-anything.com"));
     for name in ["Pаvel Durov", "Pavel Durov Support Team Official 24"] {
         let detail = list.name_detail(name).unwrap();

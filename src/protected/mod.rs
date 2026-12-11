@@ -290,9 +290,9 @@ fn code_points(chars: &[char]) -> String {
 ///
 /// // A domain that puts the brand next to a word, and one that hides it
 /// // in a subdomain.
-/// let finding = protected.check_domain("https://acme-careers.com/apply").unwrap();
+/// let finding = protected.check_domain("https://acme-careers.net/apply").unwrap();
 /// assert_eq!(finding.reasons[0].code, "combined_domain");
-/// let finding = protected.check_domain("acme.com.evil.io").unwrap();
+/// let finding = protected.check_domain("acme.com.evil.example").unwrap();
 /// assert_eq!(finding.reasons[0].code, "brand_in_subdomain");
 ///
 /// // Honest names and the real domain are not findings.
@@ -355,7 +355,7 @@ fn code_points(chars: &[char]) -> String {
 ///   "Lan" does not match "Ian".
 /// - **Brand inside a longer word.** In a domain the brand must be the
 ///   whole name, a whole hyphen-separated part, or the name with known
-///   words around it. "macmeyer.com" does not contain "acme".
+///   words around it. "macmeyer-demo.com" does not contain "acme".
 /// - **The same name under another ending.** "acme.de" beside "acme.com" is
 ///   often an unrelated company or a national site: `Low`. It is `Medium`
 ///   only when the ending itself is one edit from a protected ending of
@@ -752,12 +752,12 @@ impl Protected {
     ///   encoded in a `punycode` reason;
     /// - typo domains: one edit, swapped neighbours;
     /// - combined domains: the protected name plus a word on a different
-    ///   registrable domain ("acme-careers.com", "acmejobs.net",
+    ///   registrable domain ("acme-careers.net", "acmejobs.net",
     ///   "login-acme.com");
-    /// - the same name under a different ending ("acme.co" for "acme.com");
+    /// - the same name under a different ending ("acme.cm" for "acme.com");
     /// - the protected domain or name as a subdomain of something else
-    ///   ("acme.com.evil.io"), or before the "@" of a URL
-    ///   (`https://acme.com@evil.io`).
+    ///   ("acme.com.evil.example"), or before the "@" of a URL
+    ///   (`https://acme.com@evil.example`).
     ///
     /// A protected domain itself and its subdomains are never findings.
     /// Returns the finding with label `domain`, or `None`, also when the
@@ -775,12 +775,12 @@ impl Protected {
     /// assert_eq!(check("paypa1.com"), Some(("digit_substitution".into(), Confidence::High)));
     /// assert_eq!(check("paypall.com"), Some(("typo".into(), Confidence::Low)));
     /// assert_eq!(check("acmejobs.net"), Some(("combined_domain".into(), Confidence::Medium)));
-    /// assert_eq!(check("acme.co"), Some(("tld_swap".into(), Confidence::Medium)));
+    /// assert_eq!(check("acme.cm"), Some(("tld_swap".into(), Confidence::Medium)));
     /// assert_eq!(check("acme.de"), Some(("tld_swap".into(), Confidence::Low)));
-    /// assert_eq!(check("http://acme.com.evil.io/x"), Some(("brand_in_subdomain".into(), Confidence::High)));
-    /// assert_eq!(check("https://acme.com@evil.io/"), Some(("brand_in_userinfo".into(), Confidence::High)));
+    /// assert_eq!(check("http://acme.com.evil.example/x"), Some(("brand_in_subdomain".into(), Confidence::High)));
+    /// assert_eq!(check("https://acme.com@evil.example/"), Some(("brand_in_userinfo".into(), Confidence::High)));
     /// assert_eq!(check("https://shop.acme.com/cart"), None);
-    /// assert_eq!(check("macmeyer.com"), None);
+    /// assert_eq!(check("macmeyer-demo.com"), None);
     ///
     /// // The punycode reason shows both forms.
     /// let finding = list.check_domain("xn--pypal-4ve.com").unwrap();

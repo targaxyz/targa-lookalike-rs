@@ -340,7 +340,7 @@ fn protected_checks_are_bounded_on_long_and_hostile_input() {
         format!("https://acme.com/{}", "a".repeat(n)),
         format!("xn--{}.com", "a".repeat(n)),
         format!("xn--{}-{}.com", "a".repeat(100), "9".repeat(100)),
-        format!("{}.acme.com.evil.io", "a.".repeat(120)),
+        format!("{}.acme.com.evil.example", "a.".repeat(120)),
         format!("{}binance{}", "1".repeat(60), "1".repeat(60)),
         format!("{}binanse{}", "the".repeat(20), "bot".repeat(20)),
     ];
@@ -393,8 +393,8 @@ fn checking_does_not_slow_down_with_the_length_of_the_list() {
         "binanse",
         "official.binance.team",
         "someone_else_entirely",
-        "acme-careers.com",
-        "acme.com.evil.io",
+        "acme-careers.net",
+        "acme.com.evil.example",
         "unrelated-domain.example",
     ];
     let mut list = None;
@@ -416,7 +416,7 @@ fn checking_does_not_slow_down_with_the_length_of_the_list() {
     );
     assert_eq!(list.check_username("binanse").unwrap().value, "binance");
     assert_eq!(
-        list.check_domain("acme-careers.com").unwrap().value,
+        list.check_domain("acme-careers.net").unwrap().value,
         "acme.com"
     );
     assert_eq!(list.check_username(&names[10]), None);

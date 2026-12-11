@@ -25,7 +25,7 @@
 //! assert!(finding.has_reason("digit_substitution") && finding.has_reason("added_word"));
 //!
 //! // A domain: the brand plus a word, on a different registrable domain.
-//! let finding = protected.check_domain("https://acme-careers.com/apply").unwrap();
+//! let finding = protected.check_domain("https://acme-careers.net/apply").unwrap();
 //! assert_eq!(finding.reasons[0].code, "combined_domain");
 //!
 //! // Somebody else, and the real thing.

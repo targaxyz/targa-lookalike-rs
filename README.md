@@ -36,11 +36,11 @@ assert_eq!(finding.value, "binance");
 assert!(finding.has_reason("digit_substitution") && finding.has_reason("added_word"));
 
 // A fake employer domain: the brand plus a word.
-let finding = protected.check_domain("https://acme-careers.com/apply").unwrap();
+let finding = protected.check_domain("https://acme-careers.net/apply").unwrap();
 assert_eq!(finding.reasons[0].code, "combined_domain");
 
 // The brand hidden in a subdomain of something else.
-let finding = protected.check_domain("acme.com.evil.io").unwrap();
+let finding = protected.check_domain("acme.com.evil.example").unwrap();
 assert_eq!(finding.reasons[0].code, "brand_in_subdomain");
 
 // Somebody else, and the real thing.
@@ -77,14 +77,14 @@ is used by the tests only.
 | Plain letters that read alike | "telegrarn" (rn/m), "vvhatsapp" (vv/w), "clurov" (cl/d), "paypaI" (capital I for l) | yes | yes | yes | `ascii_lookalike` |
 | A typo: a letter doubled, dropped, swapped, changed | "binnance", "telgram", "binanse" | yes | yes | yes | `typo` |
 | A word added | "Binance Support", "official_binance", "acme_hr" | yes | yes | | `added_word` |
-| The brand plus words, on a different domain | "acme-careers.com", "acmejobs.net", "login-acme.com" (acme.com) | | | yes | `combined_domain` |
+| The brand plus words, on a different domain | "acme-careers.net", "acmejobs.net", "login-acme.com" (acme.com) | | | yes | `combined_domain` |
 | Separators added, removed or moved | "b.i.n.a.n.c.e", "pavel.durov" for "pavel_durov", "pay-pal.com" | yes | yes | yes | `separators` |
 | Digits added at the ends | "binance24" | yes | yes | yes | `added_digits` |
 | Accents added or removed | "Pável", "telegrám.org" | yes | yes | yes | `accent_marks` |
 | Another way to write a letter | Persian "ی" for Arabic "ي", dotless "ı" for "i" | yes | yes | yes | `letter_variant` |
-| The same name under a different ending | "acme.co", "acme.net" (acme.com) | | | yes | `tld_swap` |
-| The brand as a subdomain of something else | "acme.com.evil.io", "acme.example.net" | | | yes | `brand_in_subdomain` |
-| The brand before the "@" of a link | "https://acme.com@evil.io" | | | yes | `brand_in_userinfo` |
+| The same name under a different ending | "acme.cm", "acme.com.co" (acme.com) | | | yes | `tld_swap` |
+| The brand as a subdomain of something else | "acme.com.evil.example", "acme.example.net" | | | yes | `brand_in_subdomain` |
+| The brand before the "@" of a link | "https://acme.com@evil.example" | | | yes | `brand_in_userinfo` |
 | An identical name, when you ask for it | "pavel durov" | yes | yes | | `identical` |
 
 Two more codes add detail to a finding: `mixed_script` (the candidate mixes
@@ -205,7 +205,7 @@ where honest strings look the same. The rules:
   `Low` in names and usernames.
 - **Brand inside a longer word.** In a domain the brand must be the whole
   name, a whole hyphen-separated part, or the name with known words around
-  it. "macmeyer.com" does not contain "acme". A brand with unknown words
+  it. "macmeyer-demo.com" does not contain "acme". A brand with unknown words
   ("apple-tree.org") is `Low`.
 - **The same name under another ending** is often an unrelated company or a
   national site: `Low`. It is `Medium` only when the ending itself is one
